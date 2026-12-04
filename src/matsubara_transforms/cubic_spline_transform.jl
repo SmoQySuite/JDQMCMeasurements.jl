@@ -56,7 +56,7 @@ function jackknife_cubic_spline_τ_to_ωn!(
         Cτ_m = @view Cτ_jackknife[:, m]
         # get Cn array
         Cn_m = @view Cn_jackknife[:, m]
-        # perform tau to ωn transform
+        # perform τ to ωn transform
         cubic_spline_τ_to_ωn!(
             Cn_m, Cτ_m, β, Δτ;
             spline_type = spline_type, M1 = M1, M2 = M2

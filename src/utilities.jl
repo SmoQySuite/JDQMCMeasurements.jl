@@ -461,7 +461,8 @@ end
 @doc raw"""
     contract_Grr_G00!(
         S::AbstractArray{C,D}, G₂::AbstractMatrix{T}, G₁::AbstractMatrix{T},
-        η₂::AbstractArray{T}, η₁::AbstractArray{T}, a::Int, b::Int, c::Int, d::Int,
+        η₂::AbstractArray{T}, η₁::AbstractArray{T},
+        a::Int, b::Int, c::Int, d::Int,
         r₄::AbstractVector{Int}, r₃::AbstractVector{Int}, r₂::AbstractVector{Int}, r₁::AbstractVector{Int},
         α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
         sgn=one(C), conj_η₂::Bool = false, conj_η₁::Bool = false
@@ -475,7 +476,8 @@ for all ``\mathbf{r}.``
 """
 function contract_Grr_G00!(
     S::AbstractArray{C,D}, G₂::AbstractMatrix{T}, G₁::AbstractMatrix{T},
-    η₂::AbstractArray{T}, η₁::AbstractArray{T}, a::Int, b::Int, c::Int, d::Int,
+    η₂::AbstractArray{T}, η₁::AbstractArray{T},
+    a::Int, b::Int, c::Int, d::Int,
     r₄::AbstractVector{Int}, r₃::AbstractVector{Int}, r₂::AbstractVector{Int}, r₁::AbstractVector{Int},
     α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
     sgn=one(C), conj_η₂::Bool = false, conj_η₁::Bool = false
@@ -530,7 +532,9 @@ end
 
 @doc raw"""
     contract_Gr0_Gr0!(
-        S::AbstractArray{C,D}, G₂::AbstractMatrix{T}, G₁::AbstractMatrix{T}, b₂::Bond, b₁::Bond,
+        S::AbstractArray{C,D},
+        G₂::AbstractMatrix{T}, G₁::AbstractMatrix{T},
+        b₂::Bond, b₁::Bond,
         α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
         sgn=one(C)
     ) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
@@ -543,7 +547,9 @@ for all ``\mathbf{r},`` where the bond `b₂` represents the static displacement
 and the bond `b₁` represents the static displacement ``\mathbf{r}_1 + (\mathbf{r}_c - \mathbf{r}_d).``
 """
 function contract_Gr0_Gr0!(
-    S::AbstractArray{C,D}, G₂::AbstractMatrix{T}, G₁::AbstractMatrix{T}, b₂::Bond, b₁::Bond,
+    S::AbstractArray{C,D},
+    G₂::AbstractMatrix{T}, G₁::AbstractMatrix{T},
+    b₂::Bond, b₁::Bond,
     α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
     sgn=one(C)
 ) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
@@ -593,8 +599,10 @@ end
 
 @doc raw"""
     contract_Gr0_Gr0!(
-        S::AbstractArray{C,D}, G₂::AbstractMatrix{T}, G₁::AbstractMatrix{T},
-        η₂::AbstractArray{T}, η₁::AbstractArray{T}, b₂::Bond, b₁::Bond,
+        S::AbstractArray{C,D},
+        G₂::AbstractMatrix{T}, G₁::AbstractMatrix{T},
+        η₂::AbstractArray{T}, η₁::AbstractArray{T},
+        b₂::Bond, b₁::Bond,
         α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
         sgn=one(C), conj_η₂::Bool = false, conj_η₁::Bool = false
     ) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
@@ -607,8 +615,10 @@ for all ``\mathbf{r},`` where the bond `b₂` represents the static displacement
 and the bond `b₁` represents the static displacement ``\mathbf{r}_1 + (\mathbf{r}_c - \mathbf{r}_d).``
 """
 function contract_Gr0_Gr0!(
-    S::AbstractArray{C,D}, G₂::AbstractMatrix{T}, G₁::AbstractMatrix{T},
-    η₂::AbstractArray{T}, η₁::AbstractArray{T}, b₂::Bond, b₁::Bond,
+    S::AbstractArray{C,D},
+    G₂::AbstractMatrix{T}, G₁::AbstractMatrix{T},
+    η₂::AbstractArray{T}, η₁::AbstractArray{T},
+    b₂::Bond, b₁::Bond,
     α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
     sgn=one(C), conj_η₂::Bool = false, conj_η₁::Bool = false
 ) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
@@ -660,7 +670,8 @@ end
 
 @doc raw"""
     contract_Gr0_Gr0!(
-        S::AbstractArray{C,D}, G₂::AbstractMatrix{T}, G₁::AbstractMatrix{T},
+        S::AbstractArray{C,D},
+        G₂::AbstractMatrix{T}, G₁::AbstractMatrix{T},
         a::Int, b::Int, c::Int, d::Int,
         r₄::AbstractVector{Int}, r₃::AbstractVector{Int}, r₂::AbstractVector{Int}, r₁::AbstractVector{Int},
         α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
@@ -674,7 +685,8 @@ S_{\mathbf{r}}:=S_{\mathbf{r}}+\frac{\alpha}{N}\sum_{\mathbf{i}}G_{\sigma_{2},\m
 for all ``\mathbf{r}.``
 """
 function contract_Gr0_Gr0!(
-    S::AbstractArray{C,D}, G₂::AbstractMatrix{T}, G₁::AbstractMatrix{T},
+    S::AbstractArray{C,D},
+    G₂::AbstractMatrix{T}, G₁::AbstractMatrix{T},
     a::Int, b::Int, c::Int, d::Int,
     r₄::AbstractVector{Int}, r₃::AbstractVector{Int}, r₂::AbstractVector{Int}, r₁::AbstractVector{Int},
     α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
@@ -725,8 +737,10 @@ end
 
 @doc raw"""
     contract_Gr0_Gr0!(
-        S::AbstractArray{C,D}, G₂::AbstractMatrix{T}, G₁::AbstractMatrix{T},
-        η₂::AbstractArray{T}, η₁::AbstractArray{T}, a::Int, b::Int, c::Int, d::Int,
+        S::AbstractArray{C,D},
+        G₂::AbstractMatrix{T}, G₁::AbstractMatrix{T},
+        η₂::AbstractArray{T}, η₁::AbstractArray{T},
+        a::Int, b::Int, c::Int, d::Int,
         r₄::AbstractVector{Int}, r₃::AbstractVector{Int}, r₂::AbstractVector{Int}, r₁::AbstractVector{Int},
         α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
         sgn=one(C), conj_η₂::Bool = false, conj_η₁::Bool = false
@@ -739,8 +753,10 @@ S_{\mathbf{r}}:=S_{\mathbf{r}}+\frac{\alpha}{N}\sum_{\mathbf{i}} \eta_{2,\mathbf
 for all ``\mathbf{r}.``
 """
 function contract_Gr0_Gr0!(
-    S::AbstractArray{C,D}, G₂::AbstractMatrix{T}, G₁::AbstractMatrix{T},
-    η₂::AbstractArray{T}, η₁::AbstractArray{T}, a::Int, b::Int, c::Int, d::Int,
+    S::AbstractArray{C,D},
+    G₂::AbstractMatrix{T}, G₁::AbstractMatrix{T},
+    η₂::AbstractArray{T}, η₁::AbstractArray{T},
+    a::Int, b::Int, c::Int, d::Int,
     r₄::AbstractVector{Int}, r₃::AbstractVector{Int}, r₂::AbstractVector{Int}, r₁::AbstractVector{Int},
     α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
     sgn=one(C), conj_η₂::Bool = false, conj_η₁::Bool = false

@@ -17,7 +17,7 @@ returning both the mean and standard error as a tuple `(mean, std_error)`.
 - `samples...`: Vectors of individual observations (binned samples)
 
 # Keyword Arguments
-- `bias_corrected = false`: If `true`, apply ``\mathcal{O}(1/N)`` bias correction
+- `bias_corrected = false`: If `true`, apply ``\mathcal{O}(1/N)`` bias correction.
 - `jackknife_sample_means`: Preallocated arrays to avoid temporary allocations.
 - `jackknife_g`: Preallocated array for jackknife function evaluations to avoid temporary allocations.
 
@@ -41,7 +41,10 @@ function jackknife(
 )
 
     # get sample size
-    N = length(jackknife_g)
+    N = length(first(samples))
+    N ≥ 2 || throw(ArgumentError("need at least 2 samples"))
+    all(s -> length(s) == N, samples) || throw(DimensionMismatch("all sample vectors must have the same length"))
+    length(jackknife_g) == N || throw(DimensionMismatch("jackknife_g must have length $N"))
 
     # calculate mean of each input variable
     x̄ = map(mean, samples)
