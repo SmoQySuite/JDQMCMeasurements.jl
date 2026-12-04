@@ -6,7 +6,7 @@ DocMeta.setdocmeta!(JDQMCMeasurements, :DocTestSetup, :(using JDQMCMeasurements)
 makedocs(;
     modules=[JDQMCMeasurements],
     authors="Benjamin Cohen-Stead <benwcs@gmail.com>",
-    repo="https://github.com/SmoQySuite/JDQMCMeasurements.jl/blob/{commit}{path}#{line}",
+    repo=Remotes.GitHub("SmoQySuite", "JDQMCMeasurements.jl"),
     sitename="JDQMCMeasurements.jl",
     format=Documenter.HTML(;
         prettyurls=get(ENV, "CI", "false") == "true",
