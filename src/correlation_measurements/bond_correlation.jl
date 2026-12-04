@@ -9,7 +9,7 @@
         sgn=one(C)
     ) where {D, C<:Number, T<:Number}
 
-Calculate the uneqaul-time bond-bond correlation function
+Calculate the unequal-time bond-bond correlation function
 ```math
 \begin{align*}
 \mathcal{B}_{\mathbf{r}}^{(\mathbf{r}',a,b),(\mathbf{r}'',c,d)}(\tau) =
@@ -24,6 +24,9 @@ where the
     + \hat{b}_{\sigma,\mathbf{i}}^{\dagger}\hat{a}_{\sigma,\mathbf{i}+\mathbf{r}}^{\phantom{\dagger}}
 ```
 is the bond operator.
+
+The bonds `b′` and `b″` must each connect two distinct sites; an on-site bond (the same orbital with
+zero displacement) throws an `ArgumentError`.
 
 # Fields
 
@@ -76,7 +79,7 @@ end
         σ′::Int, σ″::Int, sgn=one(C)
     ) where {D, C<:Number, T<:Number}
 
-Calculate the spin-resolved uneqaul-time bond-bond correlation function
+Calculate the spin-resolved unequal-time bond-bond correlation function
 ```math
 \begin{align*}
     \mathcal{B}_{\mathbf{r}}^{(\mathbf{r}',a,b,\sigma'),(\mathbf{r}'',c,d,\sigma'')}(\tau)
@@ -93,6 +96,9 @@ where
 \end{align*}
 ```
 is the bond operator.
+
+The bonds `b′` and `b″` must each connect two distinct sites; an on-site bond (the same orbital with
+zero displacement) throws an `ArgumentError`.
 
 # Fields
 
@@ -124,6 +130,10 @@ function bond_correlation!(
     # b″ = r″ + (r_c - r_d)
     d, c = b″.orbitals
     r″ = b″.displacement
+
+    # the contractions below omit δ-function terms that only contribute for on-site bonds
+    check_not_onsite(b′, "bond_correlation!")
+    check_not_onsite(b″, "bond_correlation!")
 
     # zero vector
     z = @SVector zeros(Int, D)

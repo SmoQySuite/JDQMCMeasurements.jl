@@ -37,7 +37,6 @@ where the spin-``\hat{x}`` operator is given by
 - `Gdn_τ0::AbstractMatrix{T}`: The matrix ``G_{\downarrow}(\tau,0).``
 - `Gdn_0τ::AbstractMatrix{T}`: The matrix ``G_{\downarrow}(0,\tau).``
 - `sgn=one(C)`: The sign of the weight appearing in a DQMC simulation.
-```
 """
 function spin_x_correlation!(
     SxSx::AbstractArray{C,D}, a::Int, b::Int, unit_cell::UnitCell{D}, lattice::Lattice{D},

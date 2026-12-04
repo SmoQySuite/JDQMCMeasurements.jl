@@ -7,7 +7,7 @@
         Gdn_τ0::AbstractMatrix{T}, Gdn_0τ::AbstractMatrix{T},
         Gdn_ττ::AbstractMatrix{T}, Gdn_00::AbstractMatrix{T},
         sgn=one(C)
-    ) where {D, C<:Complex, T<:Number}
+    ) where {D, C<:Number, T<:Number}
 
 Calculate the unequal-time spin-spin correlation function in the ``\hat{z}`` direction, given by
 ```math
@@ -20,7 +20,7 @@ where the spin-``\hat{z}`` operator is given by
 ```math
 \begin{align*}
 \hat{S}_{z,a,\mathbf{i}}= & 
-frac{1}{2} (\hat{a}_{\uparrow,\mathbf{i}}^{\dagger},\hat{a}_{\downarrow,\mathbf{i}}^{\dagger})\left[\begin{array}{cc}
+\frac{1}{2} (\hat{a}_{\uparrow,\mathbf{i}}^{\dagger},\hat{a}_{\downarrow,\mathbf{i}}^{\dagger})\left[\begin{array}{cc}
 1 & 0\\
 0 & -1
 \end{array}\right]\left(\begin{array}{c}
@@ -56,7 +56,7 @@ function spin_z_correlation!(
     Gdn_τ0::AbstractMatrix{T}, Gdn_0τ::AbstractMatrix{T},
     Gdn_ττ::AbstractMatrix{T}, Gdn_00::AbstractMatrix{T},
     sgn=one(C)
-) where {D, C<:Complex, T<:Number}
+) where {D, C<:Number, T<:Number}
 
     # define zero unit cell displacement bonds for all combos of a and b orbitals
     z = @SVector zeros(Int,D)
@@ -75,9 +75,9 @@ function spin_z_correlation!(
     # SzSz(τ,r) = SzSz(τ,r) - 1/N sum_i G₋(a,i+r,τ|a,i+r,τ)⋅G₊(b,i,0|b,i,0)
     contract_Grr_G00!(SzSz, Gdn_ττ, Gup_00, b_aa, b_bb, -1, unit_cell, lattice, sgn/4)
 
-    # SzSz(τ,r) = SzSz(τ,r) + 1/N sum_i G₊(b,i,0|a,i+r,τ)⋅G₊(a,i+r,τ|b,i,0)
+    # SzSz(τ,r) = SzSz(τ,r) - 1/N sum_i G₊(b,i,0|a,i+r,τ)⋅G₊(a,i+r,τ|b,i,0)
     contract_G0r_Gr0!(SzSz, Gup_0τ, Gup_τ0, b_ba, b_ab, -1, unit_cell, lattice, sgn/4)
-    # SzSz(τ,r) = SzSz(τ,r) + 1/N sum_i G₋(b,i,0|a,i+r,τ)⋅G₋(a,i+r,τ|b,i,0)
+    # SzSz(τ,r) = SzSz(τ,r) - 1/N sum_i G₋(b,i,0|a,i+r,τ)⋅G₋(a,i+r,τ|b,i,0)
     contract_G0r_Gr0!(SzSz, Gdn_0τ, Gdn_τ0, b_ba, b_ab, -1, unit_cell, lattice, sgn/4)
 
     return nothing

@@ -1,8 +1,41 @@
+# Circular-shift amounts as NTuple{D,Int}, built on the stack (no shared scratch space).
+# sa.circshift(i, s) with s = -(Δ) gives the array whose element n is i[n + Δ] (periodic).
+@inline circ_shift(r::CartesianIndex{D}, Δ::AbstractVector{Int}) where {D} = ntuple(d -> 1 - r[d] - Δ[d], Val(D)) # -(r - 1 + Δ)
+@inline circ_shift(r::CartesianIndex{D}) where {D} = ntuple(d -> 1 - r[d], Val(D))                             # -(r - 1)
+@inline circ_shift(Δ::AbstractVector{Int}, ::Val{D}) where {D} = ntuple(d -> -Δ[d], Val(D))                     # -Δ
+
+
+# Throw an informative error if the values produced from Green's matrices with element type T,
+# multiplied by the sign `sgn`, cannot be stored in the output array S without losing information
+# (e.g. complex Green's matrices with a real output array). Resolved at compile time; free for valid calls.
+@inline function check_output_eltype(S::AbstractArray{C}, ::Type{T}, sgn) where {C, T}
+    Tv = promote_type(C, T, typeof(sgn))
+    Tv === C || throw(ArgumentError(
+        "output array has element type $C, but the Green's function matrices (element type $T) and " *
+        "sign (type $(typeof(sgn))) produce values of type $Tv. Use an output array with element type $Tv, " *
+        "e.g. zeros($Tv, size(output))."))
+    return nothing
+end
+
+
+# Throw an informative error for an on-site bond, i.e. one connecting an orbital to itself with zero
+# displacement. The bond and current correlation contractions omit δ-function terms that only contribute
+# when both ends of a bond are the same site.
+function check_not_onsite(bond::Bond, fname::String)
+    b, a = bond.orbitals
+    (a == b && iszero(bond.displacement)) && throw(ArgumentError(
+        "$fname does not support on-site bonds, but got a bond with orbitals $(bond.orbitals) and " *
+        "displacement $(collect(bond.displacement)), which connects a site to itself. " *
+        "Each bond must connect two distinct sites."))
+    return nothing
+end
+
+
 @doc raw"""
     average_Gr0(
         G::AbstractMatrix{T},
         r::Bond{D}, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
-        sgn=one(C)
+        sgn=one(T)
     ) where {D, T<:Number, E<:AbstractFloat}
 
 Calculate the translationally averaged Green's function
@@ -14,7 +47,7 @@ defined by the bond `r`, which corresponds to the displacement ``\mathbf{r} + (\
 function average_Gr0(
     G::AbstractMatrix{T},
     r::Bond{D}, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
-    sgn=one(C)
+    sgn=one(T)
 ) where {D, T<:Number, E<:AbstractFloat}
 
     Gr0 = zero(T)
@@ -28,8 +61,6 @@ function average_Gr0(
     # dimensions of lattice
     L = lattice.L
 
-    # temporary vector
-    tmp = lattice.lvec
 
     # get a view into the Greens matrix for a and b orbtials
     b, a = r.orbitals
@@ -37,8 +68,7 @@ function average_Gr0(
 
     # get relative unit cell indices
     i = reshape(1:N, L...) # i
-    @. tmp = -r.displacement
-    ipr = sa.circshift(i, tmp) # i + r
+    ipr = sa.circshift(i, circ_shift(r.displacement, Val(D))) # i + r
 
     # iterate over unit cell
     @inbounds for n in eachindex(i)
@@ -56,7 +86,7 @@ end
     average_ηGr0(
         G::AbstractMatrix{T}, η::AbstractArray{T,D},
         r::Bond{D}, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
-        sgn=one(C)
+        sgn=one(T)
     ) where {D, T<:Number, E<:AbstractFloat}
 
 Calculate and return the sum
@@ -68,7 +98,7 @@ where the bond `r` defines the displacement ``\mathbf{r} + (\mathbf{u}_a-\mathbf
 function average_ηGr0(
     G::AbstractMatrix{T}, η::AbstractArray{T,D},
     r::Bond{D}, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
-    sgn=one(C)
+    sgn=one(T)
 ) where {D, T<:Number, E<:AbstractFloat}
 
     Gr0 = zero(T)
@@ -82,8 +112,6 @@ function average_ηGr0(
     # dimensions of lattice
     L = lattice.L
 
-    # temporary vector
-    tmp = lattice.lvec
 
     # get a view into the Greens matrix for a and b orbtials
     b, a = r.orbitals
@@ -91,8 +119,7 @@ function average_ηGr0(
 
     # get relative unit cell indices
     i = reshape(1:N, L...) # i
-    @. tmp = -r.displacement
-    ipr = sa.circshift(i, tmp) # i + r
+    ipr = sa.circshift(i, circ_shift(r.displacement, Val(D))) # i + r
 
     # iterate over unit cell
     @inbounds for n in eachindex(i)
@@ -113,7 +140,7 @@ end
         a::Int, b::Int, α::Int,
         unit_cell::UnitCell{D,E}, lattice::Lattice{D},
         sgn=one(C)
-    ) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+    ) where {D, C<:Number, T<:Number, E<:AbstractFloat}
 
 Evaluate the sum
 ```math
@@ -128,7 +155,8 @@ function contract_G00!(
     a::Int, b::Int, α::Int,
     unit_cell::UnitCell{D,E}, lattice::Lattice{D},
     sgn=one(C)
-) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+) where {D, C<:Number, T<:Number, E<:AbstractFloat}
+    check_output_eltype(S, T, sgn)
     
     # number of unit cells
     N  = lattice.N
@@ -154,7 +182,7 @@ end
         r′::Bond{D}, α::Int,
         unit_cell::UnitCell{D,E}, lattice::Lattice{D},
         sgn=one(C)
-    ) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+    ) where {D, C<:Number, T<:Number, E<:AbstractFloat}
 
 Evaluate the sum
 ```math
@@ -167,7 +195,8 @@ function contract_Gr0!(
     r′::Bond{D}, α::Int,
     unit_cell::UnitCell{D,E}, lattice::Lattice{D},
     sgn=one(C)
-) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+) where {D, C<:Number, T<:Number, E<:AbstractFloat}
+    check_output_eltype(S, T, sgn)
 
     # get bond definition
     r₁ = r′.displacement
@@ -182,8 +211,6 @@ function contract_Gr0!(
     # dimensions of lattice
     L = size(S)
 
-    # temporary vector
-    tmp = lattice.lvec
 
     # Get a view into the Greens matrix for a and b orbtials
     Gab = @view G[a:n:end, b:n:end]
@@ -192,8 +219,7 @@ function contract_Gr0!(
     i = reshape(1:N, L)
     αN⁻¹ = sgn * α/N
     @inbounds for r in CartesianIndices(S)
-        @. tmp = -(r.I-1+r₁)
-        iprpr₁ = sa.circshift(i, tmp)
+        iprpr₁ = sa.circshift(i, circ_shift(r, r₁))
         val = zero(C)
         @simd for n in CartesianIndices(S)
             val += Gab[iprpr₁[n], i[n]]
@@ -210,7 +236,7 @@ end
         η::AbstractArray{T}, r′::Bond{D}, α::Int,
         unit_cell::UnitCell{D,E}, lattice::Lattice{D},
         sgn=one(C)
-    ) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+    ) where {D, C<:Number, T<:Number, E<:AbstractFloat}
 
 Evaluate the sum
 ```math
@@ -223,7 +249,8 @@ function contract_Gr0!(
     η::AbstractArray{T}, r′::Bond{D}, α::Int,
     unit_cell::UnitCell{D,E}, lattice::Lattice{D},
     sgn=one(C)
-) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+) where {D, C<:Number, T<:Number, E<:AbstractFloat}
+    check_output_eltype(S, T, sgn)
 
     # get bond definition
     r₁ = r′.displacement
@@ -238,8 +265,6 @@ function contract_Gr0!(
     # dimensions of lattice
     L = size(S)
 
-    # temporary vector
-    tmp = lattice.lvec
 
     # Get a view into the Greens matrix for a and b orbtials
     Gab = @view G[a:n:end, b:n:end]
@@ -248,8 +273,7 @@ function contract_Gr0!(
     i = reshape(1:N, L)
     αN⁻¹ = sgn * α/N
     @inbounds for r in CartesianIndices(S)
-        @. tmp = -(r.I-1+r₁)
-        iprpr₁ = sa.circshift(i, tmp)
+        iprpr₁ = sa.circshift(i, circ_shift(r, r₁))
         val = zero(C)
         @simd for n in CartesianIndices(S)
             val += η[i[n]] * Gab[iprpr₁[n], i[n]]
@@ -267,7 +291,7 @@ end
         b₂::Bond{D}, b₁::Bond{D},
         α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
         sgn=one(C)
-    ) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+    ) where {D, C<:Number, T<:Number, E<:AbstractFloat}
 
 Evaluate the sum
 ```math
@@ -281,7 +305,8 @@ function contract_Grr_G00!(
     b₂::Bond{D}, b₁::Bond{D},
     α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
     sgn=one(C)
-) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+) where {D, C<:Number, T<:Number, E<:AbstractFloat}
+    check_output_eltype(S, T, sgn)
 
     b, a = b₂.orbitals
     r₂   = b₂.displacement
@@ -297,23 +322,18 @@ function contract_Grr_G00!(
     # dimensions of lattice
     L = size(S)
 
-    # rename vectors
-    tmp = lattice.lvec
 
     # view of Green's matrix for relevant orbitals
     G₂_ab = @view G₂[a:n:end,b:n:end]
     G₁_cd = @view G₁[c:n:end,d:n:end]
 
     i = reshape(1:N, L)
-    @. tmp = -r₁
-    ipr₁ = sa.circshift(i, tmp) # i + r₁
+    ipr₁ = sa.circshift(i, circ_shift(r₁, Val(D))) # i + r₁
     αN⁻¹ = sgn * α/N
     # iterate over displacements
     @inbounds for r in CartesianIndices(S)
-        @. tmp = -(r.I-1)
-        ipr = sa.circshift(i, tmp) # i + r
-        @. tmp = -(r.I-1+r₂)
-        iprpr₂ = sa.circshift(i, tmp) # i + r + r₂
+        ipr = sa.circshift(i, circ_shift(r)) # i + r
+        iprpr₂ = sa.circshift(i, circ_shift(r, r₂)) # i + r + r₂
         # average over translation symmetry
         val = zero(C)
         @simd for n in CartesianIndices(S)
@@ -332,7 +352,7 @@ end
         η₂::AbstractArray{T}, η₁::AbstractArray{T}, b₂::Bond{D}, b₁::Bond{D},
         α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
         sgn=one(C), conj_η₂::Bool = false, conj_η₁::Bool = false
-    ) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+    ) where {D, C<:Number, T<:Number, E<:AbstractFloat}
 
 Evaluate the sum
 ```math
@@ -346,7 +366,8 @@ function contract_Grr_G00!(
     η₂::AbstractArray{T}, η₁::AbstractArray{T}, b₂::Bond{D}, b₁::Bond{D},
     α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
     sgn=one(C), conj_η₂::Bool = false, conj_η₁::Bool = false
-) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+) where {D, C<:Number, T<:Number, E<:AbstractFloat}
+    check_output_eltype(S, T, sgn)
 
     b, a = b₂.orbitals
     r₂   = b₂.displacement
@@ -362,23 +383,18 @@ function contract_Grr_G00!(
     # dimensions of lattice
     L = size(S)
 
-    # rename vectors
-    tmp = lattice.lvec
 
     # view of Green's matrix for relevant orbitals
     G₂_ab = @view G₂[a:n:end,b:n:end]
     G₁_cd = @view G₁[c:n:end,d:n:end]
 
     i = reshape(1:N, L)
-    @. tmp = -r₁
-    ipr₁ = sa.circshift(i, tmp) # i + r₁
+    ipr₁ = sa.circshift(i, circ_shift(r₁, Val(D))) # i + r₁
     αN⁻¹ = sgn * α/N
     # iterate over displacements
     @inbounds for r in CartesianIndices(S)
-        @. tmp = -(r.I-1)
-        ipr = sa.circshift(i, tmp) # i + r
-        @. tmp = -(r.I-1+r₂)
-        iprpr₂ = sa.circshift(i, tmp) # i + r + r₂
+        ipr = sa.circshift(i, circ_shift(r)) # i + r
+        iprpr₂ = sa.circshift(i, circ_shift(r, r₂)) # i + r + r₂
         # average over translation symmetry
         val = zero(C)
         @simd for n in CartesianIndices(S)
@@ -400,7 +416,7 @@ end
         r₄::AbstractVector{Int}, r₃::AbstractVector{Int}, r₂::AbstractVector{Int}, r₁::AbstractVector{Int},
         α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
         sgn=one(C)
-    ) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+    ) where {D, C<:Number, T<:Number, E<:AbstractFloat}
 
 Evaluate the sum
 ```math
@@ -414,7 +430,8 @@ function contract_Grr_G00!(
     r₄::AbstractVector{Int}, r₃::AbstractVector{Int}, r₂::AbstractVector{Int}, r₁::AbstractVector{Int},
     α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
     sgn=one(C)
-) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+) where {D, C<:Number, T<:Number, E<:AbstractFloat}
+    check_output_eltype(S, T, sgn)
 
     # number of unit cells
     N = lattice.N
@@ -425,8 +442,6 @@ function contract_Grr_G00!(
     # dimensions of lattice
     L = size(S)
 
-    # rename vectors
-    tmp = lattice.lvec
 
     # view of Green's matrix for relevant orbitals
     G₂_ab = @view G₂[a:n:end,b:n:end]
@@ -436,16 +451,12 @@ function contract_Grr_G00!(
     αN⁻¹ = sgn * α/N
 
     i = reshape(1:N, L) # i
-    @. tmp = -r₂
-    ipr₂ = sa.circshift(i, tmp) # i + r₂
-    @. tmp = -r₁
-    ipr₁ = sa.circshift(i, tmp) # i + r₁
+    ipr₂ = sa.circshift(i, circ_shift(r₂, Val(D))) # i + r₂
+    ipr₁ = sa.circshift(i, circ_shift(r₁, Val(D))) # i + r₁
     # iterate over displacements
     @inbounds for r in CartesianIndices(S)
-        @. tmp = -(r.I - 1 + r₄)
-        iprpr₄ = sa.circshift(i, tmp) # i + r + r₄
-        @. tmp = -(r.I - 1 + r₃)
-        iprpr₃ = sa.circshift(i, tmp) # i + r + r₃
+        iprpr₄ = sa.circshift(i, circ_shift(r, r₄)) # i + r + r₄
+        iprpr₃ = sa.circshift(i, circ_shift(r, r₃)) # i + r + r₃
         # average over translation symmetry
         val = zero(C)
         @simd for n in CartesianIndices(S)
@@ -466,7 +477,7 @@ end
         r₄::AbstractVector{Int}, r₃::AbstractVector{Int}, r₂::AbstractVector{Int}, r₁::AbstractVector{Int},
         α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
         sgn=one(C), conj_η₂::Bool = false, conj_η₁::Bool = false
-    ) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+    ) where {D, C<:Number, T<:Number, E<:AbstractFloat}
 
 Evaluate the sum
 ```math
@@ -481,7 +492,8 @@ function contract_Grr_G00!(
     r₄::AbstractVector{Int}, r₃::AbstractVector{Int}, r₂::AbstractVector{Int}, r₁::AbstractVector{Int},
     α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
     sgn=one(C), conj_η₂::Bool = false, conj_η₁::Bool = false
-) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+) where {D, C<:Number, T<:Number, E<:AbstractFloat}
+    check_output_eltype(S, T, sgn)
 
     # number of unit cells
     N = lattice.N
@@ -492,8 +504,6 @@ function contract_Grr_G00!(
     # dimensions of lattice
     L = size(S)
 
-    # rename vectors
-    tmp = lattice.lvec
 
     # view of Green's matrix for relevant orbitals
     G₂_ab = @view G₂[a:n:end,b:n:end]
@@ -503,18 +513,13 @@ function contract_Grr_G00!(
     αN⁻¹ = sgn * α/N
 
     i = reshape(1:N, L) # i
-    @. tmp = -r₂
-    ipr₂ = sa.circshift(i, tmp) # i + r₂
-    @. tmp = -r₁
-    ipr₁ = sa.circshift(i, tmp) # i + r₁
+    ipr₂ = sa.circshift(i, circ_shift(r₂, Val(D))) # i + r₂
+    ipr₁ = sa.circshift(i, circ_shift(r₁, Val(D))) # i + r₁
     # iterate over displacements
     @inbounds for r in CartesianIndices(S)
-        @. tmp = -(r.I-1)
-        ipr    = sa.circshift(i, tmp)
-        @. tmp = -(r.I - 1 + r₄)
-        iprpr₄ = sa.circshift(i, tmp) # i + r + r₄
-        @. tmp = -(r.I - 1 + r₃)
-        iprpr₃ = sa.circshift(i, tmp) # i + r + r₃
+        ipr    = sa.circshift(i, circ_shift(r))
+        iprpr₄ = sa.circshift(i, circ_shift(r, r₄)) # i + r + r₄
+        iprpr₃ = sa.circshift(i, circ_shift(r, r₃)) # i + r + r₃
         # average over translation symmetry
         val = zero(C)
         @simd for n in CartesianIndices(S)
@@ -537,7 +542,7 @@ end
         b₂::Bond, b₁::Bond,
         α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
         sgn=one(C)
-    ) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+    ) where {D, C<:Number, T<:Number, E<:AbstractFloat}
 
 Evaluate the sum
 ```math
@@ -552,7 +557,8 @@ function contract_Gr0_Gr0!(
     b₂::Bond, b₁::Bond,
     α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
     sgn=one(C)
-) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+) where {D, C<:Number, T<:Number, E<:AbstractFloat}
+    check_output_eltype(S, T, sgn)
 
     b, a = b₂.orbitals
     r₂   = b₂.displacement
@@ -568,23 +574,18 @@ function contract_Gr0_Gr0!(
     # number of orbitals per unit cell
     n = unit_cell.n
 
-    # rename vectors
-    tmp = lattice.lvec
 
     # view greens matrix for given orbitals
     G₂_ac = @view G₂[a:n:end,c:n:end]
     G₁_bd = @view G₁[b:n:end,d:n:end]
 
     i = reshape(1:N, L)
-    @. tmp = -r₁
-    ipr₁ = sa.circshift(i, tmp) # i + r₁
+    ipr₁ = sa.circshift(i, circ_shift(r₁, Val(D))) # i + r₁
     αN⁻¹ = sgn * α/N
     # iterate over displacements
     @inbounds for r in CartesianIndices(S)
-        @. tmp = -(r.I-1)
-        ipr = sa.circshift(i, tmp) # i + r
-        @. tmp = -(r.I-1+r₂)
-        iprpr₂ = sa.circshift(i, tmp) # i + r + r₂
+        ipr = sa.circshift(i, circ_shift(r)) # i + r
+        iprpr₂ = sa.circshift(i, circ_shift(r, r₂)) # i + r + r₂
         # average over translation symmetry
         val = zero(C)
         @simd for n in CartesianIndices(S)
@@ -605,7 +606,7 @@ end
         b₂::Bond, b₁::Bond,
         α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
         sgn=one(C), conj_η₂::Bool = false, conj_η₁::Bool = false
-    ) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+    ) where {D, C<:Number, T<:Number, E<:AbstractFloat}
 
 Evaluate the sum
 ```math
@@ -621,7 +622,8 @@ function contract_Gr0_Gr0!(
     b₂::Bond, b₁::Bond,
     α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
     sgn=one(C), conj_η₂::Bool = false, conj_η₁::Bool = false
-) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+) where {D, C<:Number, T<:Number, E<:AbstractFloat}
+    check_output_eltype(S, T, sgn)
 
     b, a = b₂.orbitals
     r₂   = b₂.displacement
@@ -637,23 +639,18 @@ function contract_Gr0_Gr0!(
     # number of orbitals per unit cell
     n = unit_cell.n
 
-    # rename vectors
-    tmp = lattice.lvec
 
     # view greens matrix for given orbitals
     G₂_ac = @view G₂[a:n:end,c:n:end]
     G₁_bd = @view G₁[b:n:end,d:n:end]
 
     i = reshape(1:N, L)
-    @. tmp = -r₁
-    ipr₁ = sa.circshift(i, tmp) # i + r₁
+    ipr₁ = sa.circshift(i, circ_shift(r₁, Val(D))) # i + r₁
     αN⁻¹ = sgn * α/N
     # iterate over displacements
     @inbounds for r in CartesianIndices(S)
-        @. tmp = -(r.I-1)
-        ipr = sa.circshift(i, tmp) # i + r
-        @. tmp = -(r.I-1+r₂)
-        iprpr₂ = sa.circshift(i, tmp) # i + r + r₂
+        ipr = sa.circshift(i, circ_shift(r)) # i + r
+        iprpr₂ = sa.circshift(i, circ_shift(r, r₂)) # i + r + r₂
         # average over translation symmetry
         val = zero(C)
         @simd for n in CartesianIndices(S)
@@ -676,7 +673,7 @@ end
         r₄::AbstractVector{Int}, r₃::AbstractVector{Int}, r₂::AbstractVector{Int}, r₁::AbstractVector{Int},
         α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
         sgn=one(C)
-    ) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+    ) where {D, C<:Number, T<:Number, E<:AbstractFloat}
 
 Evaluate the sum
 ```math
@@ -691,7 +688,8 @@ function contract_Gr0_Gr0!(
     r₄::AbstractVector{Int}, r₃::AbstractVector{Int}, r₂::AbstractVector{Int}, r₁::AbstractVector{Int},
     α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
     sgn=one(C)
-) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+) where {D, C<:Number, T<:Number, E<:AbstractFloat}
+    check_output_eltype(S, T, sgn)
 
     # number of unit cells
     N = lattice.N
@@ -702,8 +700,6 @@ function contract_Gr0_Gr0!(
     # dimensions of lattice
     L = size(S)
 
-    # rename vectors
-    tmp = lattice.lvec
 
     # view of Green's matrix for relevant orbitals
     G₂_ab = @view G₂[a:n:end,b:n:end]
@@ -713,16 +709,12 @@ function contract_Gr0_Gr0!(
     αN⁻¹ = sgn * α/N
 
     i = reshape(1:N, L) # i
-    @. tmp = -r₃
-    ipr₃ = sa.circshift(i, tmp) # i + r₃
-    @. tmp = -r₁
-    ipr₁ = sa.circshift(i, tmp) # i + r₁
+    ipr₃ = sa.circshift(i, circ_shift(r₃, Val(D))) # i + r₃
+    ipr₁ = sa.circshift(i, circ_shift(r₁, Val(D))) # i + r₁
     # iterate over displacements
     @inbounds for r in CartesianIndices(S)
-        @. tmp = -(r.I - 1 + r₄)
-        iprpr₄ = sa.circshift(i, tmp) # i + r + r₄
-        @. tmp = -(r.I - 1 + r₂)
-        iprpr₂ = sa.circshift(i, tmp) # i + r + r₂
+        iprpr₄ = sa.circshift(i, circ_shift(r, r₄)) # i + r + r₄
+        iprpr₂ = sa.circshift(i, circ_shift(r, r₂)) # i + r + r₂
         # average over translation symmetry
         val = zero(C)
         @simd for n in CartesianIndices(S)
@@ -744,7 +736,7 @@ end
         r₄::AbstractVector{Int}, r₃::AbstractVector{Int}, r₂::AbstractVector{Int}, r₁::AbstractVector{Int},
         α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
         sgn=one(C), conj_η₂::Bool = false, conj_η₁::Bool = false
-    ) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+    ) where {D, C<:Number, T<:Number, E<:AbstractFloat}
 
 Evaluate the sum
 ```math
@@ -760,7 +752,8 @@ function contract_Gr0_Gr0!(
     r₄::AbstractVector{Int}, r₃::AbstractVector{Int}, r₂::AbstractVector{Int}, r₁::AbstractVector{Int},
     α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
     sgn=one(C), conj_η₂::Bool = false, conj_η₁::Bool = false
-) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+) where {D, C<:Number, T<:Number, E<:AbstractFloat}
+    check_output_eltype(S, T, sgn)
 
     # number of unit cells
     N = lattice.N
@@ -771,8 +764,6 @@ function contract_Gr0_Gr0!(
     # dimensions of lattice
     L = size(S)
 
-    # rename vectors
-    tmp = lattice.lvec
 
     # view of Green's matrix for relevant orbitals
     G₂_ab = @view G₂[a:n:end,b:n:end]
@@ -782,18 +773,13 @@ function contract_Gr0_Gr0!(
     αN⁻¹ = sgn * α/N
 
     i = reshape(1:N, L) # i
-    @. tmp = -r₃
-    ipr₃ = sa.circshift(i, tmp) # i + r₃
-    @. tmp = -r₁
-    ipr₁ = sa.circshift(i, tmp) # i + r₁
+    ipr₃ = sa.circshift(i, circ_shift(r₃, Val(D))) # i + r₃
+    ipr₁ = sa.circshift(i, circ_shift(r₁, Val(D))) # i + r₁
     # iterate over displacements
     @inbounds for r in CartesianIndices(S)
-        @. tmp = -(r.i - 1)
-        ipr    = sa.circshift(i, tmp) # i + r
-        @. tmp = -(r.I - 1 + r₄)
-        iprpr₄ = sa.circshift(i, tmp) # i + r + r₄
-        @. tmp = -(r.I - 1 + r₂)
-        iprpr₂ = sa.circshift(i, tmp) # i + r + r₂
+        ipr    = sa.circshift(i, circ_shift(r)) # i + r
+        iprpr₄ = sa.circshift(i, circ_shift(r, r₄)) # i + r + r₄
+        iprpr₂ = sa.circshift(i, circ_shift(r, r₂)) # i + r + r₂
         # average over translation symmetry
         val = zero(C)
         @simd for n in CartesianIndices(S)
@@ -814,7 +800,7 @@ end
         S::AbstractArray{C,D}, G₂::AbstractMatrix{T}, G₁::AbstractMatrix{T},
         b₂::Bond, b₁::Bond, α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
         sgn=one(C)
-    ) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+    ) where {D, C<:Number, T<:Number, E<:AbstractFloat}
 
 Evaluate the sum
 ```math
@@ -827,7 +813,8 @@ function contract_G0r_Gr0!(
     S::AbstractArray{C,D}, G₂::AbstractMatrix{T}, G₁::AbstractMatrix{T},
     b₂::Bond, b₁::Bond, α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
     sgn=one(C)
-) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+) where {D, C<:Number, T<:Number, E<:AbstractFloat}
+    check_output_eltype(S, T, sgn)
 
     b, a = b₂.orbitals
     r₂   = b₂.displacement
@@ -843,23 +830,18 @@ function contract_G0r_Gr0!(
     # number of orbitals in unit cell
     n = unit_cell.n
 
-    # rename vectors
-    tmp = lattice.lvec
 
     # view of greens matrix for given orbitals
     G₂_ab = @view G₂[a:n:end,b:n:end]
     G₁_cd = @view G₁[c:n:end,d:n:end]
 
     i = reshape(1:N, L)
-    @. tmp = -r₂
-    ipr₂ = sa.circshift(i, tmp) # i + r₂
+    ipr₂ = sa.circshift(i, circ_shift(r₂, Val(D))) # i + r₂
     αN⁻¹ = sgn * α/N
     # iterate over displacements
     @inbounds for r in CartesianIndices(S)
-        @. tmp = -(r.I-1)
-        ipr = sa.circshift(i, tmp) # i + r
-        @. tmp = -((r.I-1)+r₁)
-        iprpr₁ = sa.circshift(i, tmp) # i + r + r₁
+        ipr = sa.circshift(i, circ_shift(r)) # i + r
+        iprpr₁ = sa.circshift(i, circ_shift(r, r₁)) # i + r + r₁
         # average over translation symmetry
         val = zero(C)
         @simd for n in CartesianIndices(S)
@@ -878,7 +860,7 @@ end
         η₂::AbstractArray{T}, η₁::AbstractArray{T}, b₂::Bond, b₁::Bond,
         α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
         sgn=one(C), conj_η₂::Bool = false, conj_η₁::Bool = false
-    ) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+    ) where {D, C<:Number, T<:Number, E<:AbstractFloat}
 
 Evaluate the sum
 ```math
@@ -892,7 +874,8 @@ function contract_G0r_Gr0!(
     η₂::AbstractArray{T}, η₁::AbstractArray{T}, b₂::Bond, b₁::Bond,
     α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
     sgn=one(C), conj_η₂::Bool = false, conj_η₁::Bool = false
-) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+) where {D, C<:Number, T<:Number, E<:AbstractFloat}
+    check_output_eltype(S, T, sgn)
 
     b, a = b₂.orbitals
     r₂   = b₂.displacement
@@ -908,23 +891,18 @@ function contract_G0r_Gr0!(
     # number of orbitals in unit cell
     n = unit_cell.n
 
-    # rename vectors
-    tmp = lattice.lvec
 
     # view of greens matrix for given orbitals
     G₂_ab = @view G₂[a:n:end,b:n:end]
     G₁_cd = @view G₁[c:n:end,d:n:end]
 
     i = reshape(1:N, L)
-    @. tmp = -r₂
-    ipr₂ = sa.circshift(i, tmp) # i + r₂
+    ipr₂ = sa.circshift(i, circ_shift(r₂, Val(D))) # i + r₂
     αN⁻¹ = sgn * α/N
     # iterate over displacements
     @inbounds for r in CartesianIndices(S)
-        @. tmp = -(r.I-1)
-        ipr = sa.circshift(i, tmp) # i + r
-        @. tmp = -((r.I-1)+r₁)
-        iprpr₁ = sa.circshift(i, tmp) # i + r + r₁
+        ipr = sa.circshift(i, circ_shift(r)) # i + r
+        iprpr₁ = sa.circshift(i, circ_shift(r, r₁)) # i + r + r₁
         # average over translation symmetry
         val = zero(C)
         @simd for n in CartesianIndices(S)
@@ -946,7 +924,7 @@ end
         r₄::AbstractVector{Int}, r₃::AbstractVector{Int}, r₂::AbstractVector{Int}, r₁::AbstractVector{Int},
         α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
         sgn=one(C)
-    ) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+    ) where {D, C<:Number, T<:Number, E<:AbstractFloat}
 
 Evaluate the sum
 ```math
@@ -960,7 +938,8 @@ function contract_G0r_Gr0!(
     r₄::AbstractVector{Int}, r₃::AbstractVector{Int}, r₂::AbstractVector{Int}, r₁::AbstractVector{Int},
     α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
     sgn=one(C)
-) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+) where {D, C<:Number, T<:Number, E<:AbstractFloat}
+    check_output_eltype(S, T, sgn)
 
     # number of unit cells
     N = lattice.N
@@ -971,8 +950,6 @@ function contract_G0r_Gr0!(
     # dimensions of lattice
     L = size(S)
 
-    # rename vectors
-    tmp = lattice.lvec
 
     # view of Green's matrix for relevant orbitals
     G₂_ab = @view G₂[a:n:end,b:n:end]
@@ -982,16 +959,12 @@ function contract_G0r_Gr0!(
     αN⁻¹ = sgn * α/N
 
     i = reshape(1:N, L) # i
-    @. tmp = -r₄
-    ipr₄ = sa.circshift(i, tmp) # i + r₄
-    @. tmp = -r₁
-    ipr₁ = sa.circshift(i, tmp) # i + r₁
+    ipr₄ = sa.circshift(i, circ_shift(r₄, Val(D))) # i + r₄
+    ipr₁ = sa.circshift(i, circ_shift(r₁, Val(D))) # i + r₁
     # iterate over displacements
     @inbounds for r in CartesianIndices(S)
-        @. tmp = -(r.I - 1 + r₃)
-        iprpr₃ = sa.circshift(i, tmp) # i + r + r₃
-        @. tmp = -(r.I - 1 + r₂)
-        iprpr₂ = sa.circshift(i, tmp) # i + r + r₂
+        iprpr₃ = sa.circshift(i, circ_shift(r, r₃)) # i + r + r₃
+        iprpr₂ = sa.circshift(i, circ_shift(r, r₂)) # i + r + r₂
         # average over translation symmetry
         val = zero(C)
         @simd for n in CartesianIndices(S)
@@ -1011,7 +984,7 @@ end
         r₄::AbstractVector{Int}, r₃::AbstractVector{Int}, r₂::AbstractVector{Int}, r₁::AbstractVector{Int},
         α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
         sgn=one(C), conj_η₂::Bool = false, conj_η₁::Bool = false
-    ) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+    ) where {D, C<:Number, T<:Number, E<:AbstractFloat}
 
 Evaluate the sum
 ```math
@@ -1025,7 +998,8 @@ function contract_G0r_Gr0!(
     r₄::AbstractVector{Int}, r₃::AbstractVector{Int}, r₂::AbstractVector{Int}, r₁::AbstractVector{Int},
     α::Int, unit_cell::UnitCell{D,E}, lattice::Lattice{D},
     sgn=one(C), conj_η₂::Bool = false, conj_η₁::Bool = false
-) where {D, C<:Complex, T<:Number, E<:AbstractFloat}
+) where {D, C<:Number, T<:Number, E<:AbstractFloat}
+    check_output_eltype(S, T, sgn)
 
     # number of unit cells
     N = lattice.N
@@ -1036,8 +1010,6 @@ function contract_G0r_Gr0!(
     # dimensions of lattice
     L = size(S)
 
-    # rename vectors
-    tmp = lattice.lvec
 
     # view of Green's matrix for relevant orbitals
     G₂_ab = @view G₂[a:n:end,b:n:end]
@@ -1047,18 +1019,13 @@ function contract_G0r_Gr0!(
     αN⁻¹ = sgn * α/N
 
     i = reshape(1:N, L) # i
-    @. tmp = -r₄
-    ipr₄ = sa.circshift(i, tmp) # i + r₄
-    @. tmp = -r₁
-    ipr₁ = sa.circshift(i, tmp) # i + r₁
+    ipr₄ = sa.circshift(i, circ_shift(r₄, Val(D))) # i + r₄
+    ipr₁ = sa.circshift(i, circ_shift(r₁, Val(D))) # i + r₁
     # iterate over displacements
     @inbounds for r in CartesianIndices(S)
-        @. tmp = -(r.I - 1)
-        ipr    = sa.circshift(i, tmp) # i + r
-        @. tmp = -(r.I - 1 + r₃)
-        iprpr₃ = sa.circshift(i, tmp) # i + r + r₃
-        @. tmp = -(r.I - 1 + r₂)
-        iprpr₂ = sa.circshift(i, tmp) # i + r + r₂
+        ipr    = sa.circshift(i, circ_shift(r)) # i + r
+        iprpr₃ = sa.circshift(i, circ_shift(r, r₃)) # i + r + r₃
+        iprpr₂ = sa.circshift(i, circ_shift(r, r₂)) # i + r + r₂
         # average over translation symmetry
         val = zero(C)
         @simd for n in CartesianIndices(S)
@@ -1082,6 +1049,7 @@ Applying Simpson's rule, integrate over the vector `f` using a stepsize `dx`.
 function simpson(f::AbstractVector{T}, dx::E) where {T<:Number, E<:AbstractFloat}
 
     L = length(f)
+    L ≥ 3 || throw(ArgumentError("Simpson integration requires at least 3 imaginary-time points, got $L"))
     F = zero(T)
     @inbounds for i in 2:2:L-1
         F += dx * ( 1/3*f[i-1] + 4/3*f[i] + 1/3*f[i+1] )

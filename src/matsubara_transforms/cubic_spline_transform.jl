@@ -5,8 +5,8 @@
         β::E, Δτ::E;
         # KEYWORD ARGUMENTS
         spline_type::String = "C2",
-        M1::T = NaN,
-        M2::T = NaN,
+        M1::T = T(NaN),
+        M2::T = T(NaN),
         bias_corrected = false,
         return_covariance_matrix = false
     ) where {E<:AbstractFloat, T<:Number}
@@ -26,8 +26,8 @@ function jackknife_cubic_spline_τ_to_ωn!(
     β::E, Δτ::E;
     # KEYWORD ARGUMENTS
     spline_type::String = "C2",
-    M1::T = NaN,
-    M2::T = NaN,
+    M1::T = T(NaN),
+    M2::T = T(NaN),
     bias_corrected = false,
     return_covariance_matrix = false
 ) where {E<:AbstractFloat, T<:Number}
@@ -69,7 +69,7 @@ function jackknife_cubic_spline_τ_to_ωn!(
         @. ΔC = (M-1) * ΔC
     # calculate the standard deviations
     else
-        ΔC = var(Cn_jackknife, dims=2, corrected=false)
+        ΔC = vec(var(Cn_jackknife, dims=2, corrected=false))
         @. ΔC = sqrt((M-1) * ΔC)
     end
 
@@ -89,8 +89,8 @@ end
         Cτ::AbstractVector{T},
         β::E, Δτ::E;
         spline_type::String = "C2",
-        M1::T = NaN,
-        M2::T = NaN
+        M1::T = T(NaN),
+        M2::T = T(NaN)
     ) where {E<:AbstractFloat, T<:Number}
 
 Calculate the Matsubara frequency representation
@@ -109,7 +109,7 @@ assumed that ``L = \beta/\Delta\tau.``
 
 Note that the length of the vector `Cn` determines whether the correlation function is assumed to be fermionic or bosonic.
 
-For fermoinic correlation functions, `mod(M, 2L) == 0`, where `M = length(Cn)` and `L = length(Cτ) - 1`.
+For fermionic correlation functions, `mod(M, 2L) == 0`, where `M = length(Cn)` and `L = length(Cτ) - 1`.
 Put another way, it must be that `length(Cn) == 2*n*(length(Cτ)-1)` for some positive integer `n ≥ 1`.
 In this case the vector `Cn` contains Matsubara frequency correlation ``C(\mathrm{i}\omega_n)``
 for ``n \in [-N, (N-1)]``, where `N = M÷2` and ``\omega_n = (2n+1)\pi/\beta``.
@@ -126,7 +126,7 @@ at `τ=0` and `τ=β` are set equal to the second derivative as calculated using
 difference respectively.
 
 The `M1` and `M2` arguments can be used to specify the first and second moments of the spectral function if known.
-By default the are set to `NaN`, which results in them being calculated internally based on the imaginary-time correlation
+By default they are set to `NaN`, which results in them being calculated internally based on the imaginary-time correlation
 function data points and corresponding spline fit.
 """
 function cubic_spline_τ_to_ωn!(
@@ -136,8 +136,8 @@ function cubic_spline_τ_to_ωn!(
     β::E, Δτ::E;
     # KEYWORD ARGUMENTS
     spline_type::String = "C2",
-    M1::T = NaN,
-    M2::T = NaN
+    M1::T = T(NaN),
+    M2::T = T(NaN)
 ) where {E<:AbstractFloat, T<:Number}
 
     # check inputs
@@ -212,8 +212,8 @@ function fermionic_cubic_spline_τ_to_ωn!(
     c::AbstractVector{T},
     d::AbstractVector{T},
     β::E, Δτ::E;
-    M1::T = NaN,
-    M2::T = NaN,
+    M1::T = T(NaN),
+    M2::T = T(NaN),
     C2::Bool = false,
     tmp::AbstractVector{Complex{E}} = similar(Cn)
 ) where {E<:AbstractFloat, T<:Number}
@@ -226,7 +226,7 @@ function fermionic_cubic_spline_τ_to_ωn!(
 
     # check input vector sizes are consistent
     @assert round(Int, β/Δτ) == L
-    @assert allequal(L′ -> (L′==L), (length(b), length(c), length(d)))
+    @assert length(b) == length(c) == length(d) == L
     @assert (N%L) == 0
 
     # calculate N/L
@@ -358,8 +358,8 @@ function bosonic_cubic_spline_τ_to_ωn!(
     c::AbstractVector{T},
     d::AbstractVector{T},
     β::E, Δτ::E;
-    M1::T = NaN,
-    M2::T = NaN,
+    M1::T = T(NaN),
+    M2::T = T(NaN),
     C2::Bool = false,
     tmp = similar(Cn)
 ) where {E<:AbstractFloat, T<:Number}
@@ -372,7 +372,7 @@ function bosonic_cubic_spline_τ_to_ωn!(
 
     # check input vector sizes are consistent
     @assert round(Int, β/Δτ) == L
-    @assert allequal(L′ -> (L′==L), (length(b), length(c), length(d)))
+    @assert length(b) == length(c) == length(d) == L
     @assert (N+1) % L == 0
 
     # calculate (N+1)/L

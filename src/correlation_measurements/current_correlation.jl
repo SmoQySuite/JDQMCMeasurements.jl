@@ -12,7 +12,7 @@
         sgn=one(C)
     ) where {D, C<:Number, T<:Number}
 
-Calculate the uneqaul-time current-current correlation function
+Calculate the unequal-time current-current correlation function
 ```math
 \mathcal{J}_{\mathbf{r}}^{(\mathbf{r}',a,b),(\mathbf{r}'',c,d)}(\tau) = \frac{1}{N}\sum_{\mathbf{i}}
     \langle[\hat{J}_{\uparrow,\mathbf{i}+\mathbf{r},(\mathbf{r}',a,b)}(\tau)+\hat{J}_{\downarrow,\mathbf{i}+\mathbf{r},(\mathbf{r}',a,b)}(\tau)]
@@ -26,6 +26,9 @@ where the spin-resolved current operator is given by
 \end{align*}
 ```
 and ``t_{\sigma,\mathbf{i}, \mathbf{i}+\mathbf{r}}^{b,a} = \big( t_{\sigma,\mathbf{i}+\mathbf{r},\mathbf{i}}^{a,b} \big)^*``.
+
+The bonds `b′` and `b″` must each connect two distinct sites; an on-site bond (the same orbital with
+zero displacement) throws an `ArgumentError`.
 
 # Fields
 
@@ -87,7 +90,7 @@ end
         σ′::Int, σ″::Int, sgn=one(C)
     ) where {D, C<:Number, T<:Number}
 
-Calculate the spin-resolved uneqaul-time current-current correlation function
+Calculate the spin-resolved unequal-time current-current correlation function
 ```math
 \begin{align*}
 \mathcal{J}_{\mathbf{r}}^{(\mathbf{r}',a,b,\sigma'),(\mathbf{r}'',c,d,\sigma'')}(\tau)
@@ -103,6 +106,9 @@ where the spin-resolved current operator is given by
 \end{align*}
 ```
 and ``t_{\sigma,\mathbf{i}, \mathbf{i}+\mathbf{r}}^{b,a} = \big( t_{\sigma,\mathbf{i}+\mathbf{r},\mathbf{i}}^{a,b} \big)^*``.
+
+The bonds `b′` and `b″` must each connect two distinct sites; an on-site bond (the same orbital with
+zero displacement) throws an `ArgumentError`.
 
 # Fields
 
@@ -137,6 +143,10 @@ function current_correlation!(
     # b″ = r″ + (r_c - r_d)
     d, c = b″.orbitals
     r″ = b″.displacement
+
+    # the contractions below omit δ-function terms that only contribute for on-site bonds
+    check_not_onsite(b′, "current_correlation!")
+    check_not_onsite(b″, "current_correlation!")
 
     # zero vector
     z = @SVector zeros(Int, D)

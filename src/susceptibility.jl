@@ -27,6 +27,7 @@ function susceptibility!(χ::AbstractArray{T}, S::AbstractArray{T}, Δτ::E, dim
 
     # length of imaginary time axis
     L = size(S, dim)
+    L ≥ 3 || throw(ArgumentError("Simpson integration requires at least 3 imaginary-time points, got $L"))
 
     # perform simpson integration
     @fastmath @inbounds for l in 2:2:L-1

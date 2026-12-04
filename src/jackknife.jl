@@ -29,6 +29,13 @@ returning both the mean and standard error as a tuple `(mean, std_error)`.
 The standard error is computed from the jackknife replicates. By default, the returned mean
 is the full sample estimate rather than the jackknife mean, as this is typically the best
 point estimate from the available data.
+
+The default `jackknife_sample_means` and `jackknife_g` buffers have the same element type as the
+input `samples`. Therefore the default buffers only work if the `samples` have a floating-point
+(or complex floating-point) element type, and `g` returns a value of that same type. For example,
+integer-valued samples should be converted with `float.(samples)` first, and if `g` maps real
+samples to a complex value, a complex `jackknife_g` buffer must be passed explicitly, e.g.
+`jackknife_g = zeros(ComplexF64, N)`.
 """
 function jackknife(
     # ARGUMENTS

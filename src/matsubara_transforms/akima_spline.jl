@@ -5,7 +5,7 @@ function akima_spline!(
     d::AbstractVector{T},
     Cτ::AbstractVector{T},
     Δτ::E;
-    tol::E = 1e-12,
+    tol::E = E(1e-12),
     m::AbstractVector{T} = zeros(T, length(Cτ)+3),
     s::AbstractVector{T} = zeros(T, length(Cτ))
 ) where {T<:Number, E<:AbstractFloat}
@@ -62,7 +62,7 @@ function makima_spline!(
     d::AbstractVector{T},
     Cτ::AbstractVector{T},
     Δτ::E;
-    tol::E = 1e-12,
+    tol::E = E(1e-12),
     m::AbstractVector{T} = zeros(T, length(Cτ)+3),
     s::AbstractVector{T} = zeros(T, length(Cτ))
 ) where {T<:Number, E<:AbstractFloat}

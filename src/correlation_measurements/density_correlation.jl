@@ -115,6 +115,9 @@ function density_correlation!(
     b_ab = Bond((b,a), z)::Bond{D} # displacement r_a - r_b
     b_ba = Bond((a,b), z)::Bond{D} # displacement r_b - r_a
 
+    # check output array can hold the result before modifying it
+    check_output_eltype(DD, T, sgn)
+
     # DD(τ,r) = DD(τ,r) + 1
     @. DD = DD + 1 * sgn
 
